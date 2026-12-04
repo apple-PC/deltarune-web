@@ -555,18 +555,14 @@
         });
       }
 
-      Promise.all([
-        fetch(`${chapterPath}${chapterFile}`).then(function(res){
-          if (!res.ok) throw new Error('Failed to load ' + chapterFile);
-          return res.text();
-        }),
-        probe(0)
-      ]).then(function(arr){
-        var html = arr[0], host = arr[1];
-        // 把章节页里的 CDN 域名统一替换成选中的可达节点
-        html = html.replace(/https:\/\/gcore\.jsdelivr\.net\//g, 'https://' + host + '/');
+      // 取出章节页，注入 receiver（缩放 canvas + 转发键盘），用 blob 加载。
+      // CDN 固定 gcore：主域名在本机被拦，gcore 已实测 13MB/10s 可达。
+      fetch(`${chapterPath}${chapterFile}`).then(function(res){
+        if (!res.ok) throw new Error('Failed to load ' + chapterFile);
+        return res.text();
+      }).then(function(html){
         injectAndLoad(html);
-      }).catch(error => {
+      }).catch(function(error){
         console.error(error);
         frame.src = `${chapterPath}${chapterFile}`;
         document.getElementById('loader-screen').style.display = 'none';
