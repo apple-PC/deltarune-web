@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-us">
   <head>
-    <base href="https://gcore.jsdelivr.net/gh/ByAlvaro19/deltarune@main/chapter2/">>
+    <base href="https://apple-pc.github.io/deltarune-web/assets/ch2/">>
     <script>
       // better debugging for me
       const ogalert = window.alert;
@@ -9,6 +9,12 @@
         ogalert(document.querySelector('base')?.href.split("https://cdn.jsdelivr.net/gh/genizy/web-port@")[1]+"\n"+message)
       };
     </script>
+    <script>
+if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+  document.querySelector('base').href = location.origin + '/assets/ch2/';
+}
+</script>
+    <script src="https://apple-pc.github.io/deltarune-web/assets/audio-fallback.js"></script>
     <meta charset="utf-8" />
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0" />
@@ -334,6 +340,99 @@
       #pauseMenu button[hidden] {
         display: none;
       }
+
+      /* ===== DELTARUNE 暗世界风格加载画面 ===== */
+      @font-face {
+        font-family: 'DRPixel';
+        src: local('Courier New');
+      }
+      #drLoading {
+        background: #05030d;
+        z-index: 50;
+        transition: opacity .55s ease;
+      }
+      #drLoading::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(ellipse at 50% 55%, rgba(120,30,60,.28) 0%, transparent 55%),
+          repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px);
+        pointer-events: none;
+      }
+      .dr-load-inner {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+        padding: 20px;
+      }
+      .dr-heart {
+        width: 46px;
+        height: 46px;
+        margin: 0;
+        background: #ff2d5e;
+        clip-path: path('M23 42 C23 42 3 28 3 15 C3 7 9 3 15 3 C19 3 22 5 23 8 C24 5 27 3 31 3 C37 3 43 7 43 15 C43 28 23 42 23 42 Z');
+        filter: drop-shadow(0 0 12px rgba(255,45,94,.65));
+        animation: drBeat 1.05s ease-in-out infinite;
+      }
+      @keyframes drBeat {
+        0%, 100% { transform: scale(1); }
+        14% { transform: scale(1.18); }
+        28% { transform: scale(1); }
+        42% { transform: scale(1.12); }
+      }
+      .dr-load-title {
+        font-family: 'Courier New', monospace;
+        font-weight: 700;
+        letter-spacing: .32em;
+        font-size: 22px;
+        color: #f7e9d0;
+        text-shadow: 0 0 14px rgba(247,233,208,.35);
+        margin-left: .32em;
+      }
+      .dr-status {
+        font-family: 'Courier New', monospace !important;
+        color: #c9a7d6 !important;
+        font-size: 12px !important;
+        letter-spacing: .12em;
+        min-height: 16px;
+      }
+      .dr-bar-wrap {
+        width: 260px;
+        max-width: 62vw;
+        height: 8px;
+        border: 1px solid #6b3f6b;
+        background: #120a1c;
+        border-radius: 1px;
+        overflow: hidden;
+      }
+      .dr-bar {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #8a2b4d, #ff2d5e);
+        box-shadow: 0 0 10px rgba(255,45,94,.7);
+        transition: width .2s ease;
+      }
+      .dr-bar.indeterminate {
+        width: 35% !important;
+        background: linear-gradient(90deg, transparent, #ff2d5e, transparent);
+        animation: drSlide 1.4s ease-in-out infinite;
+      }
+      @keyframes drSlide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(390%); }
+      }
+      .dr-hint {
+        font-family: 'Courier New', monospace;
+        font-size: 10px;
+        letter-spacing: .08em;
+        color: #6f6478;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dr-heart { animation: none; }
+      }
     </style>
   </head>
   <body>
@@ -356,11 +455,16 @@
         </div>
         </div>
     </div>
-    <div class="loading">
-      <div class="spinner" id="spinner"></div>
-      <div class="emscripten" id="status">Downloading...</div>
-
-      <progress value="0" max="100" id="progress" hidden="1"></progress>
+    <div class="loading" id="drLoading">
+      <div class="dr-load-inner">
+        <div class="dr-heart" aria-hidden="true"></div>
+        <div class="dr-load-title">DELTARUNE</div>
+        <div class="emscripten dr-status" id="status">LOADING...</div>
+        <div class="dr-bar-wrap"><div class="dr-bar indeterminate"></div></div>
+        <div class="dr-hint">CHAPTER 2 数据正在载入 / Please wait</div>
+      </div>
+      <div class="spinner" id="spinner" style="display:none"></div>
+      <progress value="0" max="100" id="progress" hidden="1" style="display:none"></progress>
     </div>
     <div class="output-container" id="output-container">
     </div>
@@ -441,5 +545,18 @@
       console.error("Failed to merge files:", error);
   });
 </script>      
+  <script>
+(function(){
+  var t=setInterval(function(){
+    var c=document.getElementById('canvas');
+    var ld=document.getElementById('drLoading');
+    if(c && ld && c.classList.contains('active')){
+      ld.style.opacity='0';
+      setTimeout(function(){ld.style.display='none';},600);
+      clearInterval(t);
+    }
+  },300);
+})();
+</script>
   </body>
 </html>
