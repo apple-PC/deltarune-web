@@ -427,6 +427,14 @@
         letter-spacing: .08em;
         color: #6f6478;
       }
+      .dr-remain {
+        font-family: 'Courier New', monospace !important;
+        font-size: 11px !important;
+        letter-spacing: .08em;
+        color: #ff88a8 !important;
+        min-height: 15px;
+        text-shadow: 0 0 8px rgba(255,45,94,.35);
+      }
       @media (prefers-reduced-motion: reduce) {
         .dr-heart { animation: none; }
       }
@@ -459,6 +467,7 @@
         <div class="emscripten dr-status" id="status">LOADING...</div>
         <div class="dr-bar-wrap"><div class="dr-bar" id="drBar"></div></div>
         <div class="dr-hint">本章数据正在载入 / Please wait</div>
+        <div class="dr-remain" id="drRemain">正在建立连接…</div>
       </div>
       <progress value="0" max="100" id="progress" hidden="1" style="display:none"></progress>
     </div>
@@ -647,6 +656,7 @@
           if (/download/i.test(text)) friendly = "正在载入游戏数据…";
           else if (/prepar|compil/i.test(text)) friendly = "正在初始化引擎…";
           else if (/all downloads complete/i.test(text)) friendly = "即将开始…";
+          statusElement.setAttribute("data-raw", text);
           statusElement.innerHTML = friendly;
         },
         totalDependencies: 0,
@@ -1498,5 +1508,6 @@
     <script src="https://apple-pc.github.io/deltarune-web/assets/audio-fallback.js"></script>
 	<!-- Load Main Game Runner JS File -->
     <script async type="text/javascript" src="runner.js"></script>
+  <script src="https://apple-pc.github.io/deltarune-web/assets/dr-progress.js"></script>
   </body>
 </html>

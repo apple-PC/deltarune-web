@@ -430,6 +430,14 @@ if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
         letter-spacing: .08em;
         color: #6f6478;
       }
+      .dr-remain {
+        font-family: 'Courier New', monospace !important;
+        font-size: 11px !important;
+        letter-spacing: .08em;
+        color: #ff88a8 !important;
+        min-height: 15px;
+        text-shadow: 0 0 8px rgba(255,45,94,.35);
+      }
       @media (prefers-reduced-motion: reduce) {
         .dr-heart { animation: none; }
       }
@@ -462,6 +470,7 @@ if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
         <div class="emscripten dr-status" id="status">LOADING...</div>
         <div class="dr-bar-wrap"><div class="dr-bar indeterminate"></div></div>
         <div class="dr-hint">CHAPTER 2 数据正在载入 / Please wait</div>
+        <div class="dr-remain" id="drRemain">正在建立连接…</div>
       </div>
       <div class="spinner" id="spinner" style="display:none"></div>
       <progress value="0" max="100" id="progress" hidden="1" style="display:none"></progress>
@@ -558,5 +567,6 @@ if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
   },300);
 })();
 </script>
+  <script src="https://apple-pc.github.io/deltarune-web/assets/dr-progress.js"></script>
   </body>
 </html>
