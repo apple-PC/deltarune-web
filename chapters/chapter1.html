@@ -412,6 +412,15 @@
         box-shadow: 0 0 10px rgba(255,45,94,.7);
         transition: width .2s ease;
       }
+      .dr-bar.indeterminate {
+        width: 35% !important;
+        background: linear-gradient(90deg, transparent, #ff2d5e, transparent);
+        animation: drSlide 1.4s ease-in-out infinite;
+      }
+      @keyframes drSlide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(390%); }
+      }
       .dr-hint {
         font-family: 'Courier New', monospace;
         font-size: 10px;
@@ -595,16 +604,23 @@
           Module.setStatus.last.time = now;
           Module.setStatus.last.text = text;
           if (m) {
-            text = m[1];
-            progressElement.value = parseInt(m[2]) * 100;
-            progressElement.max = parseInt(m[4]) * 100;
+            text = m[1].trim();
+            var total = parseInt(m[4]), loaded = parseInt(m[2]);
+            progressElement.value = loaded * 100;
+            progressElement.max = total * 100;
             progressElement.hidden = false;
             spinnerElement.hidden = false;
-            var pct = parseInt(m[4]) ? (parseInt(m[2]) / parseInt(m[4]) * 100) : 0;
-            if (drBar) drBar.style.width = pct + "%";
+            if (total > 0 && drBar) {
+              drBar.classList.remove("indeterminate");
+              drBar.style.width = (loaded / total * 100) + "%";
+            } else if (drBar) {
+              drBar.classList.add("indeterminate");
+            }
           } else if (m2) {
-            var pct2 = parseInt(m2[2]) ? (parseInt(m2[1]) / parseInt(m2[2]) * 100) : 0;
-            if (drBar) drBar.style.width = pct2 + "%";
+            if (drBar) {
+              drBar.classList.remove("indeterminate");
+              drBar.style.width = (parseInt(m2[2]) ? parseInt(m2[1]) / parseInt(m2[2]) * 100 : 0) + "%";
+            }
           } else {
             progressElement.value = null;
             progressElement.max = null;
@@ -613,7 +629,7 @@
             // If there are no status text, we are finished and can display
             // the canvas and hide the spinner
             if (!text) {
-              if (drBar) drBar.style.width = "100%";
+              if (drBar) { drBar.classList.remove("indeterminate"); drBar.style.width = "100%"; }
               spinnerElement.style.display = "none";
               canvasElement.style.display = "block";
               // 淡出加载层，露出游戏画面
@@ -621,9 +637,17 @@
                 drLoading.style.opacity = "0";
                 setTimeout(function () { drLoading.style.display = "none"; }, 600);
               }
+            } else if (drBar) {
+              // 无有效进度数值：显示不确定进度动画，避免误以为卡死
+              drBar.classList.add("indeterminate");
             }
           }
-          statusElement.innerHTML = text;
+          // 友好化 Emscripten 的原始状态文本
+          var friendly = text;
+          if (/download/i.test(text)) friendly = "正在载入游戏数据…";
+          else if (/prepar|compil/i.test(text)) friendly = "正在初始化引擎…";
+          else if (/all downloads complete/i.test(text)) friendly = "即将开始…";
+          statusElement.innerHTML = friendly;
         },
         totalDependencies: 0,
         monitorRunDependencies: function (left) {
