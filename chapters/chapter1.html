@@ -1,12 +1,15 @@
 <!DOCTYPE html>
 <html lang="en-us">
   <head>
-    <base href="https://gcore.jsdelivr.net/gh/ByAlvaro19/deltarune@main/chapter1/">>
+    <base href="https://apple-pc.github.io/deltarune-web/assets/ch1/">
     <script>
-      // better debugging for me
+      // 本地调试时自动切到本机资源；线上保持 GitHub Pages 绝对地址
+      if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+        document.querySelector('base').href = location.origin + '/assets/ch1/';
+      }
       const ogalert = window.alert;
       window.alert = function(message) {
-        ogalert(document.querySelector('base')?.href.split("https://cdn.jsdelivr.net/gh/genizy/web-port@")[1]+"\n"+message)
+        ogalert(message)
       };
     </script>
     <meta charset="utf-8" />
@@ -334,6 +337,90 @@
       #pauseMenu button[hidden] {
         display: none;
       }
+
+      /* ===== DELTARUNE 暗世界风格加载画面 ===== */
+      @font-face {
+        font-family: 'DRPixel';
+        src: local('Courier New');
+      }
+      #drLoading {
+        background: #05030d;
+        z-index: 50;
+        transition: opacity .55s ease;
+      }
+      #drLoading::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(ellipse at 50% 55%, rgba(120,30,60,.28) 0%, transparent 55%),
+          repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px);
+        pointer-events: none;
+      }
+      .dr-load-inner {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+        padding: 20px;
+      }
+      .dr-heart {
+        width: 46px;
+        height: 46px;
+        margin: 0;
+        background: #ff2d5e;
+        clip-path: path('M23 42 C23 42 3 28 3 15 C3 7 9 3 15 3 C19 3 22 5 23 8 C24 5 27 3 31 3 C37 3 43 7 43 15 C43 28 23 42 23 42 Z');
+        filter: drop-shadow(0 0 12px rgba(255,45,94,.65));
+        animation: drBeat 1.05s ease-in-out infinite;
+      }
+      @keyframes drBeat {
+        0%, 100% { transform: scale(1); }
+        14% { transform: scale(1.18); }
+        28% { transform: scale(1); }
+        42% { transform: scale(1.12); }
+      }
+      .dr-load-title {
+        font-family: 'Courier New', monospace;
+        font-weight: 700;
+        letter-spacing: .32em;
+        font-size: 22px;
+        color: #f7e9d0;
+        text-shadow: 0 0 14px rgba(247,233,208,.35);
+        margin-left: .32em;
+      }
+      .dr-status {
+        font-family: 'Courier New', monospace !important;
+        color: #c9a7d6 !important;
+        font-size: 12px !important;
+        letter-spacing: .12em;
+        min-height: 16px;
+      }
+      .dr-bar-wrap {
+        width: 260px;
+        max-width: 62vw;
+        height: 8px;
+        border: 1px solid #6b3f6b;
+        background: #120a1c;
+        border-radius: 1px;
+        overflow: hidden;
+      }
+      .dr-bar {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #8a2b4d, #ff2d5e);
+        box-shadow: 0 0 10px rgba(255,45,94,.7);
+        transition: width .2s ease;
+      }
+      .dr-hint {
+        font-family: 'Courier New', monospace;
+        font-size: 10px;
+        letter-spacing: .08em;
+        color: #6f6478;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .dr-heart { animation: none; }
+      }
     </style>
   </head>
   <body>
@@ -356,11 +443,15 @@
         </div>
         </div>
     </div>
-    <div class="loading">
-      <div class="spinner" id="spinner"></div>
-      <div class="emscripten" id="status">Downloading...</div>
-
-      <progress value="0" max="100" id="progress" hidden="1"></progress>
+    <div class="loading" id="drLoading">
+      <div class="dr-load-inner">
+        <div class="dr-heart" id="spinner" aria-hidden="true"></div>
+        <div class="dr-load-title">DELTARUNE</div>
+        <div class="emscripten dr-status" id="status">LOADING...</div>
+        <div class="dr-bar-wrap"><div class="dr-bar" id="drBar"></div></div>
+        <div class="dr-hint">本章数据正在载入 / Please wait</div>
+      </div>
+      <progress value="0" max="100" id="progress" hidden="1" style="display:none"></progress>
     </div>
     <div class="output-container" id="output-container">
     </div>
@@ -469,9 +560,8 @@
 			  // below are custom
 			  // stops loading text on game run
 			  loadprogress += 1;
-              // This Forces 1920x1080 aspect ratio on game startup
-              canvas.width = 1920;
-              canvas.height = 1080;
+              // 移除强制改尺寸：重置 canvas 会使 WebGL 帧缓冲失配，导致画面黑屏。
+              // 尺寸交由 ensureAspectRatio() 按窗口比例设置，保持渲染正常。
 
 			  // TRUE END of custom shit
             }
@@ -492,10 +582,14 @@
           return canvas;
         })(),
         setStatus: function (text) {
+          var drBar = document.getElementById("drBar");
+          var drLoading = document.getElementById("drLoading");
           if (!Module.setStatus.last)
             Module.setStatus.last = { time: Date.now(), text: "" };
           if (text === Module.setStatus.last.text) return;
           var m = text.match(/([^(]+)\((\d+(\.\d+)?)\/(\d+)\)/);
+          // 兼容 "loaded N% (a of b) bytes" 格式
+          var m2 = !m && text.match(/\((\d+)\s+of\s+(\d+)\)/);
           var now = Date.now();
           if (m && now - Module.setStatus.last.time < 30) return; // if this is a progress update, skip it if too soon
           Module.setStatus.last.time = now;
@@ -506,6 +600,11 @@
             progressElement.max = parseInt(m[4]) * 100;
             progressElement.hidden = false;
             spinnerElement.hidden = false;
+            var pct = parseInt(m[4]) ? (parseInt(m[2]) / parseInt(m[4]) * 100) : 0;
+            if (drBar) drBar.style.width = pct + "%";
+          } else if (m2) {
+            var pct2 = parseInt(m2[2]) ? (parseInt(m2[1]) / parseInt(m2[2]) * 100) : 0;
+            if (drBar) drBar.style.width = pct2 + "%";
           } else {
             progressElement.value = null;
             progressElement.max = null;
@@ -514,8 +613,14 @@
             // If there are no status text, we are finished and can display
             // the canvas and hide the spinner
             if (!text) {
+              if (drBar) drBar.style.width = "100%";
               spinnerElement.style.display = "none";
               canvasElement.style.display = "block";
+              // 淡出加载层，露出游戏画面
+              if (drLoading) {
+                drLoading.style.opacity = "0";
+                setTimeout(function () { drLoading.style.display = "none"; }, 600);
+              }
             }
           }
           statusElement.innerHTML = text;
@@ -896,7 +1001,7 @@
 "6f323d3c886b09bf86db95ecfef4b507",
 "e8f1e8db8cf996f8715a6f2164c2e44e",
 "b918e8a58a182e585f600d51155925af",
-"a5fa22fe95e3798e120903a83494f4d8",
+"85fbd2ced8cec3f1935e6e5159fa34bb",
 "063bd2ff1f1911c99b0697d14308c1c1",
 "c7ed25446d9d34af39b7582d8986c6b3",
 "04fce6209547072ee69c0edcbb3c57a8",
@@ -1365,6 +1470,8 @@
         lockOrientationIfSupported();
       });
     </script>
+    <!-- 音频资源：本地优先，缺失时回退 CDN 镜像 -->
+    <script src="../assets/audio-fallback.js"></script>
 	<!-- Load Main Game Runner JS File -->
     <script async type="text/javascript" src="runner.js"></script>
   </body>
