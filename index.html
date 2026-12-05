@@ -375,17 +375,36 @@
     let isEditing = false;
     let config = { opacity: 1, scale: 1.3, positions: {} };
 
-    const keyMap = { 'ArrowUp': 38, 'ArrowDown': 40, 'ArrowLeft': 37, 'ArrowRight': 39, 'z': 90, 'x': 88, 'c': 67 };
+    const keyMap = {
+      'ArrowUp': 38, 'ArrowDown': 40, 'ArrowLeft': 37, 'ArrowRight': 39,
+      'z': 90, 'x': 88, 'c': 67, 'Enter': 13, 'Escape': 27, 'Shift': 16,
+      ' ': 32, 'Backspace': 8, 'Control': 17, 'Alt': 18
+    };
     const activeKeys = new Set();
+    function mapKey(e) {
+      if (keyMap[e.key] !== undefined) return e.key;
+      if (keyMap[e.key.toLowerCase()] !== undefined) return e.key.toLowerCase();
+      if (e.keyCode && Object.values(keyMap).indexOf(e.keyCode) > -1) {
+        for (var k in keyMap) if (keyMap[k] === e.keyCode) return k;
+      }
+      return null;
+    }
 
+    function keyCodeToCode(c) {
+        var m = { 38:'ArrowUp',40:'ArrowDown',37:'ArrowLeft',39:'ArrowRight',13:'Enter',27:'Escape',
+                  16:'ShiftLeft',32:'Space',8:'Backspace',17:'ControlLeft',18:'AltLeft' };
+        if (m[c]) return m[c];
+        if (c >= 65 && c <= 90) return 'Key' + String.fromCharCode(c);
+        return '';
+    }
     function updateKey(key, isDown) {
         if (isEditing) return;
         if (isDown && !activeKeys.has(key)) {
             activeKeys.add(key);
-            frame.contentWindow.postMessage({ type: 'keydown', key, keyCode: keyMap[key] }, '*');
+            frame.contentWindow.postMessage({ type: 'keydown', key, keyCode: keyMap[key], code: keyCodeToCode(keyMap[key]) }, '*');
         } else if (!isDown && activeKeys.has(key)) {
             activeKeys.delete(key);
-            frame.contentWindow.postMessage({ type: 'keyup', key, keyCode: keyMap[key] }, '*');
+            frame.contentWindow.postMessage({ type: 'keyup', key, keyCode: keyMap[key], code: keyCodeToCode(keyMap[key]) }, '*');
         }
     }
 
@@ -513,8 +532,20 @@
             let count = 0;
             const interval = setInterval(() => { r(); if(count++ > 30) clearInterval(interval); }, 100);
             window.addEventListener('message', e => {
-                const k = new KeyboardEvent(e.data.type, { key: e.data.key, keyCode: e.data.keyCode, bubbles: true });
+                if (!e.data || !e.data.type) return;
+                const kc = e.data.keyCode;
+                const k = new KeyboardEvent(e.data.type, {
+                    key: e.data.key, code: e.data.code || '', bubbles: true, cancelable: true
+                });
+                // Chrome/Edge 会忽略构造函数里的 keyCode/which（只读、默认 0），
+                // GameMaker 依赖 keyCode 判定按键，必须用 defineProperty 强制覆盖。
+                try {
+                  Object.defineProperty(k, 'keyCode', { get: () => kc });
+                  Object.defineProperty(k, 'which', { get: () => kc });
+                } catch (err) {}
                 window.dispatchEvent(k); document.dispatchEvent(k);
+                if (document.activeElement && document.activeElement !== document.body)
+                  document.activeElement.dispatchEvent(k);
             });
         <\/script>`;
         const blob = new Blob([htmlText.replace('<head>', '<head>' + receiver)], { type: 'text/html' });
@@ -563,6 +594,27 @@
     
     let selectedChapter = null;
     
+    // 游戏态：把物理键盘事件转发进 iframe，覆盖触屏 dpad 无法响应的场景。
+    // 关键：必须在 keydown/keyup 中阻止默认行为，避免方向键/空格滚动父页面导致焦点丢失。
+    document.addEventListener('keydown', function (e) {
+      if (!gamestarted || isEditing) return;
+      var key = mapKey(e);
+      if (!key) return;
+      e.preventDefault();
+      updateKey(key, true);
+    });
+    document.addEventListener('keyup', function (e) {
+      if (!gamestarted || isEditing) return;
+      var key = mapKey(e);
+      if (!key) return;
+      e.preventDefault();
+      updateKey(key, false);
+    });
+    // 失焦时清空按键，避免“卡住的方向键”
+    window.addEventListener('blur', function () {
+      Array.from(activeKeys).forEach(function (k) { updateKey(k, false); });
+    });
+
     function handleMenuNavigation(event) {
       if (gamestarted) return;
       const rows = document.querySelectorAll('.row');
